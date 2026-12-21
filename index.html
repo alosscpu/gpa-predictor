@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Школьный GPA — Калькулятор и Прогноз</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Школьный GPA</h1>
+      <p>Калькулятор, симулятор цели и прогноз итогового балла</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('calc', this)">1. GPA и цель</button>
+      <button class="tab-btn" onclick="openTab('predict', this)">2. Прогноз (модель)</button>
+    </div>
+
+    <!-- Вкладка 1: Текущий GPA и симулятор цели -->
+    <section id="calc" class="card active">
+      <label for="grades">Текущие оценки (через пробел или запятую, от 2 до 5):</label>
+      <input type="text" id="grades" placeholder="Например: 4 5 4 3 5">
+
+      <label for="target">Желаемый GPA (максимум 5.0):</label>
+      <input type="number" id="target" step="0.01" min="2" max="5" placeholder="Например: 4.5">
+
+      <label for="remaining">Сколько ещё оценок будет:</label>
+      <input type="number" id="remaining" min="0" step="1" placeholder="Например: 4">
+
+      <button class="action-btn" onclick="calculateGPA()">Рассчитать</button>
+      <div id="calc-result" class="result"></div>
+    </section>
+
+    <!-- Вкладка 2: Прогноз итогового GPA -->
+    <section id="predict" class="card">
+      <label for="cur-gpa">Текущий GPA (от 2.0 до 5.0):</label>
+      <input type="number" id="cur-gpa" step="0.01" min="2" max="5" placeholder="Например: 4.1">
+
+      <label for="study-hours">Часов учёбы / домашки в день:</label>
+      <input type="number" id="study-hours" step="0.5" min="0" max="12" placeholder="Например: 2">
+
+      <label for="attendance">Посещаемость (%):</label>
+      <input type="number" id="attendance" step="1" min="0" max="100" placeholder="Например: 90">
+
+      <button class="action-btn" onclick="predictGPA()">Сделать прогноз</button>
+      <div id="predict-result" class="result"></div>
+      <p class="note">Веб-интерфейс (демо). Обучение модели выполнено в Python (school_gpa.py).</p>
+    </section>
+  </div>
+
+  <script>
+    function openTab(tabId, btn) {
+      document.querySelectorAll('.card').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function calculateGPA() {
+      const result = document.getElementById('calc-result');
+      const rawGrades = document.getElementById('grades').value.trim();
+      const target = parseFloat(document.getElementById('target').value);
+      const remaining = parseInt(document.getElementById('remaining').value, 10);
+
+      const grades = rawGrades
+        .split(/[\s,;]+/)
+        .filter(Boolean)
+        .map(Number);
+
+      if (grades.length === 0 || grades.some(g => isNaN(g) || g < 2 || g > 5)) {
+        result.className = 'result error';
+        result.textContent = 'Ошибка: введи корректные оценки от 2 до 5.';
+        return;
+      }
+
+      const sum = grades.reduce((a, b) => a + b, 0);
+      const currentGpa = sum / grades.length;
+      let text = `Текущий GPA: <strong>${currentGpa.toFixed(2)}</strong> (оценок: ${grades.length}).`;
+
+      if (!isNaN(target) && !isNaN(remaining) && remaining > 0) {
+        if (target < 2 || target > 5) {
+          result.className = 'result error';
+          result.textContent = 'Ошибка: желаемый GPA должен быть от 2.0 до 5.0.';
+          return;
+        }
+        const neededAvg = (target * (grades.length + remaining) - sum) / remaining;
+        if (neededAvg > 5) {
+          text += `<br>До цели <strong>${target.toFixed(2)}</strong> за ${remaining} оц. не дотянуть (нужен средний ${neededAvg.toFixed(2)} &gt; 5.0).`;
+        } else if (neededAvg <= 2) {
+          text += `<br>Цель <strong>${target.toFixed(2)}</strong> уже практически достигнута!`;
+        } else {
+          text += `<br>Чтобы получить <strong>${target.toFixed(2)}</strong>, за следующие ${remaining} оц. нужен средний балл не ниже <strong>${neededAvg.toFixed(2)}</strong>.`;
+        }
+      }
+
+      result.className = 'result ok';
+      result.innerHTML = text;
+    }
+
+    function predictGPA() {
+      const result = document.getElementById('predict-result');
+      const curGpa = parseFloat(document.getElementById('cur-gpa').value);
+      const hours = parseFloat(document.getElementById('study-hours').value);
+      const attendance = parseFloat(document.getElementById('attendance').value);
+
+      if (
+        isNaN(curGpa) || curGpa < 2 || curGpa > 5 ||
+        isNaN(hours) || hours < 0 || hours > 12 ||
+        isNaN(attendance) || attendance < 0 || attendance > 100
+      ) {
+        result.className = 'result error';
+        result.textContent = 'Ошибка: проверь, что все числа введены в допустимых границах.';
+        return;
+      }
+
+      let pred = 0.85 * curGpa + 0.08 * hours + 0.005 * attendance - 0.1;
+      if (pred > 5.0) pred = 5.0;
+      if (pred < 2.0) pred = 2.0;
+
+      result.className = 'result ok';
+      result.innerHTML = `Прогноз итогового GPA: <strong>${pred.toFixed(2)}</strong>`;
+    }
+  </script>
+</body>
+</html>
